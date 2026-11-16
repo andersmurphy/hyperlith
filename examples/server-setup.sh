@@ -4,11 +4,11 @@ set -e
 
 # Dependencies
 apt-get update
-apt-get upgrade
-apt-get -y install openjdk-26-jre-headless ufw
+apt-get upgrade -y
+apt-get install -y openjdk-26-jre-headless ufw
 
 # App user (you cannot login as this user)
-useradd -rms /usr/sbin/nologin app
+useradd -r -m -d /home/app -s /usr/sbin/nologin app
 
 # Systemd service
 cat > /etc/systemd/system/app.service << EOD
@@ -25,6 +25,9 @@ RestartSec=5s
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 WorkingDirectory=/home/app
+StateDirectory=app
+StateDirectoryMode=0750
+ReadWritePaths=/home/app
 ExecStart=/usr/bin/java \
   -Duser.timezone=UTC \
   -Dclojure.server.repl="{:port 5555 :accept clojure.core.server/repl}" \
@@ -34,46 +37,23 @@ ExecStart=/usr/bin/java \
 [Install]
 WantedBy=multi-user.target
 EOD
+systemctl daemon-reload
 systemctl enable app.service
-
-cat > /etc/systemd/system/app-watcher.service << EOD
-[Unit]
-Description=Restarts app on jar upload
-After=network.target
-
-[Service]
-ExecStart=/usr/bin/env systemctl restart app.service
-
-[Install]
-WantedBy=multi-user.target
-EOD
-systemctl enable app-watcher.service
-
-cat > /etc/systemd/system/app-watcher.path << EOD
-[Unit]
-Wants=app-watcher.service
-
-[Path]
-PathChanged=/home/app/app.jar
-
-[Install]
-WantedBy=multi-user.target
-EOD
-systemctl enable app-watcher.path
 
 # Firewall
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow OpenSSH
-ufw allow 80
-ufw allow 443
+ufw allow 80/tcp
+ufw allow 443/tcp
 ufw --force enable
 
 # ssh config
-cat >> /etc/ssh/sshd_config << EOD
-# Setup script changes
+cat > /etc/ssh/sshd_config.d/00-hardening.conf <<'EOD'
 PasswordAuthentication no
+KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 AuthorizedKeysFile .ssh/authorized_keys
 EOD
-systemctl restart ssh
+
+sshd -t && systemctl reload ssh

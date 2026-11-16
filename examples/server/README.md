@@ -47,7 +47,7 @@ java \
 Move JAR to server (this will trigger a service restart).
 
 ```bash
-scp target/app.jar root@checkboxes.andersmurphy.com:/home/app/
+scp target/app.jar root@checkboxes.andersmurphy.com:/home/app/ && ssh root@checkboxes.andersmurphy.com "systemctl restart app"
 ```
 
 ## After deploying first jar
