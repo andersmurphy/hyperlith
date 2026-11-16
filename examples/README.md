@@ -9,13 +9,13 @@ Add an A record @ which points to the IPV4 address of the VPS. For IPV6 add a AA
 Move the setup script to the server:
 
 ```bash
-scp server-setup.sh root@example.andersmurphy.com:
+scp server-setup.sh root@checkboxes.andersmurphy.com:
 ```
 
 ssh into server as root:
 
 ```bash
-ssh root@example.andersmurphy.com
+ssh root@checkboxes.andersmurphy.com
 ```
 
 run bash script:

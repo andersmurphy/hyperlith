@@ -24,10 +24,6 @@ Restart=on-failure
 RestartSec=5s
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
-WorkingDirectory=/home/app
-StateDirectory=app
-StateDirectoryMode=0750
-ReadWritePaths=/home/app
 ExecStart=/usr/bin/java \
   -Duser.timezone=UTC \
   -Dclojure.server.repl="{:port 5555 :accept clojure.core.server/repl}" \
@@ -44,6 +40,7 @@ systemctl enable app.service
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow OpenSSH
+ufw allow 22/tcp
 ufw allow 80/tcp
 ufw allow 443/tcp
 ufw --force enable
@@ -56,4 +53,4 @@ PubkeyAuthentication yes
 AuthorizedKeysFile .ssh/authorized_keys
 EOD
 
-sshd -t && systemctl reload ssh
+sshd -t && systemctl try-reload-or-restart ssh
