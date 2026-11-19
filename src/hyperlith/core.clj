@@ -170,6 +170,7 @@
   [{:keys! [tick-ms render-pool-size fragment-cache-size apps]
     :as    m}]
   (let [overruns      (atom [])
+        tick-counter  (volatile! 0)
         start-b       (CyclicBarrier/new (inc render-pool-size))
         done-b        (CyclicBarrier/new (inc render-pool-size))
         render-batch  (volatile! (object-array 0))
@@ -209,15 +210,19 @@
                   ;; Wait until all renders complete
                   (.await ^CyclicBarrier done-b)
                   ;; Cache maintenance while no renders are running
-                  (cache/clean-up! cache)
+                  (cache/clean-up! cache)                  
                   ;; Checkpoint while no transactions are running
-                  (run! (fn [app] ((app :checkpoint!))) apps)
+                  (when ;; Only checkpoint every X ticks.
+                      (zero? (mod @tick-counter 100))
+                    (run! (fn [app] ((app :checkpoint!))) apps))
                   ;; render queue
                   (vreset! render-batch
                     (.toArray ^Collection (into [] (mapcat :conns) apps)))
                   (AtomicInteger/.set render-cursor 0)
                   ;; Start pipeline (renders + writer)
                   (.await ^CyclicBarrier start-b)
+                  ;; Update tick counter
+                  (vswap! tick-counter inc)
                   (let [sleep-time-ms
                         (- next-tick (System/currentTimeMillis))]
                     (when (< sleep-time-ms 0)
@@ -252,8 +257,8 @@
     {:routes         routes
      :conns          conns
      :domain         domain
-     :new-read-conn! (fn [in-component?] (sqlite/new-read-conn! db
-                                           in-component?))
+     :new-read-conn! (fn [in-component?]
+                       (sqlite/new-read-conn! db in-component?))
      :checkpoint!    (fn checkpoint! []
                        (sqlite/q write-conn
                          {:raw "PRAGMA wal_checkpoint(TRUNCATE)"}))
@@ -268,7 +273,7 @@
            email mode render-pool-size render-buffer-size
            fragment-cache-size apps csp-overrides]
     :or   {port                8080
-           tick-ms             50
+           tick-ms             100
            render-pool-size    (Runtime/.availableProcessors
                                  (Runtime/getRuntime))
            render-buffer-size  (* 32 16384)
