@@ -10,7 +10,7 @@
                       :body    body}
                compress? (update :body zstd/compress 19)
                compress? (assoc-in [:headers "Content-Encoding"] "zstd"))
-        path (str "/" (crypto/digest-base64 body))]
+        path (str "/" (crypto/base64 (crypto/digest body)))]
     {:routes {[:get path] (fn [_] resp)}
      :path   path}))
 

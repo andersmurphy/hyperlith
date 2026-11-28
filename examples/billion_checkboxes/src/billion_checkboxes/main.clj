@@ -573,7 +573,8 @@
 
 (def app
   {:domain   "checkboxes.andersmurphy.com"
-   :db       {:name          "database-new.db"
+   :name     "checkboxes"
+   :db       {:name          "database.db"
               :migrations    migrations
               :pragma-writer {:cache_size 15625}
               :pragma

@@ -100,7 +100,11 @@
 
   (defn- gen-bind-fn [stmt params-fns]
     (let [n                (count params-fns)
-          [a b c d :as ks] (mapv (fn [f] (if (fn? f) (f) (fn [_] f)))
+          [a b c d :as ks] (mapv (fn [f]
+                                   (if (fn? f)
+                                     (let [f (f)]
+                                       (if (keyword? f) f (fn [_] f)))
+                                     (fn [_] f)))
                              params-fns)]
       (case n
         0 (fn [_params _arena] stmt)
@@ -210,7 +214,7 @@
    :synchronous        "NORMAL"
    :temp_store         "MEMORY"
    :foreign_keys       false
-   ;; We own the wal checkpoint
+   ;; We own the wal checkpoint 
    :wal_autocheckpoint 0
    ;; Because of WAL and a single writer at the application level
    ;; SQLITE_BUSY error should almost never happen, see:

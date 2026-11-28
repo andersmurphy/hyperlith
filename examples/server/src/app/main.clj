@@ -1,11 +1,13 @@
 (ns app.main
   (:gen-class)
   (:require
-   [hyperlith.core :as h]
-   [hyperlith.impl.sqlite :as d]
    [billion-cells.main :as cells]
    [billion-checkboxes.main :as boxes]
-   [game-of-life.main :as gol]))
+   [clojure.java.shell :as shell]
+   [game-of-life.main :as gol]
+   [hyperlith.core :as h]
+   [hyperlith.impl.sqlite :as d]
+   [hyperlith.impl.s3 :as s3]))
 
 (defonce app_ (atom nil))
 
@@ -18,7 +20,22 @@
        :email              (h/env :email)
        :mode               mode
        :csp-overrides
-       {:frame-ancestors ["'none'" "https://andersmurphy.com"]}})))
+       {:frame-ancestors ["'none'" "https://andersmurphy.com"]}
+       :backup-fn
+       (fn [db-name output-name]
+         (let [output-name (str output-name ".zst")]
+           (shell/sh "zstd" "-3" "-T1" "-q" db-name
+             "-o" output-name)
+           (when (= mode :prod)
+             (s3/put-object!
+               {:access-key (h/env :s3-access-key)
+                :secret-key (h/env :s3-secret-key)
+                :region     "nbg1"
+                :bucket     "hyperlith"
+                :url        "your-objectstorage.com"}
+               output-name
+               (str "/" output-name)))
+           (shell/sh "rm" output-name)))})))
 
 (defn -main [& args]
   (start-app! :mode (or (keyword (first args)) :prod)))

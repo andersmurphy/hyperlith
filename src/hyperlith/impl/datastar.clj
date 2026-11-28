@@ -73,7 +73,7 @@
     {:status  200
      ;; Etags ensure the shim is only sent again if it's contents have changed
      :headers {"Content-Encoding" "zstd"
-               "ETag"             (crypto/digest-base64 body)}
+               "ETag"             (crypto/base64 (crypto/digest body))}
      :body    (-> body (zstd/compress 19))}))
 
 (defn- shim-handler [{:keys! [shim-headers]}]

@@ -1,7 +1,10 @@
 (ns hyperlith.impl.crypto
   (:import [java.security SecureRandom]
            [java.security MessageDigest]
-           [java.util Base64 Base64$Encoder]))
+           [java.util Base64 Base64$Encoder]
+           [java.util HexFormat]
+           [javax.crypto Mac]
+           [javax.crypto.spec SecretKeySpec]))
 
 (def ^SecureRandom secure-random
   (SecureRandom/new))
@@ -9,8 +12,10 @@
 (def ^Base64$Encoder base64-encoder
   (.withoutPadding (Base64/getUrlEncoder)))
 
-(defn bytes->base64 [^byte/1 b]
+(defn base64 [^byte/1 b]
   (.encodeToString base64-encoder b))
+
+(defn hex [^byte/1 b] (.formatHex (HexFormat/of) b))
 
 (defn random-unguessable-uid
   "URL-safe base64-encoded 160-bit (20 byte) random value. Speed
@@ -19,7 +24,7 @@
   []
   (let [buffer (byte-array 20)]
     (.nextBytes secure-random buffer)
-    (bytes->base64 buffer)))
+    (base64 buffer)))
 
 (def new-uid
   "Allows uid implementation to be changed if need be."
@@ -34,6 +39,7 @@
           (MessageDigest/.update bytes))
       (MessageDigest/.digest))))
 
-(defn digest-base64
-  [data]
-  (-> data digest bytes->base64))
+(defn hmac [^bytes k ^String s]
+  (-> (doto (Mac/getInstance "HmacSHA256")
+        (.init (SecretKeySpec. k "HmacSHA256")))
+    (.doFinal (.getBytes s))))

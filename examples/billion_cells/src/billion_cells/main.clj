@@ -572,7 +572,8 @@
 
 (def app
   {:domain   "cells.andersmurphy.com"
-   :db       {:name          "cells.db"
+   :name     "cells"
+   :db       {:name          "database.db"
               :migrations    migrations
               :pragma-writer {:cache_size 8000}
               :pragma

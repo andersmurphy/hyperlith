@@ -186,7 +186,8 @@
 
 (def app
   {:domain   "example.andersmurphy.com"
-   :db       {:name          "gol.db"
+   :name     "example"
+   :db       {:name          "database.db"
               :migrations    migrations
               :pragma-writer {:cache_size 15625}
               :pragma

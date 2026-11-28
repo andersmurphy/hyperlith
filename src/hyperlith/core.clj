@@ -2,17 +2,18 @@
   (:refer-clojure :exclude [parse-long])
   (:require
    [aleph.http :as http]
+   [clojure.java.io :as io]
    [clojure.main :refer [repl-caught]]
    [hyperlith.core :as-alias h]
    [hyperlith.impl.assets]
    [hyperlith.impl.blocker :refer [wrap-blocker]]
-   [hyperlith.impl.headers :refer [wrap-response-headers]]
    [hyperlith.impl.cache :as cache]
    [hyperlith.impl.codec :as codec]
    [hyperlith.impl.crypto :as crypto]
    [hyperlith.impl.css]
    [hyperlith.impl.datastar :as ds]
    [hyperlith.impl.env]
+   [hyperlith.impl.headers :refer [wrap-response-headers]]
    [hyperlith.impl.html :as html]
    [hyperlith.impl.json :refer [wrap-parse-json-body]]
    [hyperlith.impl.lane-context :as lc]
@@ -30,12 +31,15 @@
    (hyperlith.impl.lane_context LaneCtx)
    (java.net ServerSocket)
    [java.nio ByteBuffer]
+   (java.time LocalDateTime)
+   (java.time.format DateTimeFormatter)
    (java.util ArrayList Collection)
    (java.util.concurrent
-     ConcurrentHashMap
-     CyclicBarrier
-     Executors
-     LinkedBlockingQueue)
+    ConcurrentHashMap
+    CyclicBarrier
+    ExecutorService
+    Executors
+    LinkedBlockingQueue)
    (java.util.concurrent.atomic AtomicInteger)
    (manifold.stream.core IEventSink)))
 
@@ -167,14 +171,16 @@
               lane-ctx)))))
 
 (defn start-loop!
-  [{:keys! [tick-ms render-pool-size fragment-cache-size apps]
+  [{:keys! [tick-ms render-pool-size fragment-cache-size apps backup-fn]
     :as    m}]
   (let [overruns      (atom [])
+        ;; This will fire all tick based triggers on a new deploy
         tick-counter  (volatile! 0)
         start-b       (CyclicBarrier/new (inc render-pool-size))
         done-b        (CyclicBarrier/new (inc render-pool-size))
         render-batch  (volatile! (object-array 0))
         render-cursor (AtomicInteger. 0)
+        backup-exec   (Executors/newSingleThreadExecutor)
         cache         (cache/init
                         {:max-weight fragment-cache-size
                          :weigher    (fn [_k ^bytes v] (alength v))
@@ -185,13 +191,13 @@
                            (execute [_ _task] nil))})
         ;; Create writers before lanes
         _             (init-render-lanes
-                        (assoc m
-                          :apps apps
-                          :render-batch  render-batch
-                          :render-cursor render-cursor
-                          :start-b start-b
-                          :done-b  done-b
-                          :fragment-cache cache))
+                          (assoc m
+                            :apps apps
+                            :render-batch  render-batch
+                            :render-cursor render-cursor
+                            :start-b start-b
+                            :done-b  done-b
+                            :fragment-cache cache))
         t
         (Thread.
           ^Runnable
@@ -210,11 +216,14 @@
                   ;; Wait until all renders complete
                   (.await ^CyclicBarrier done-b)
                   ;; Cache maintenance while no renders are running
-                  (cache/clean-up! cache)                  
-                  ;; Checkpoint while no transactions are running
-                  (when ;; Only checkpoint every X ticks.
-                      (zero? (mod @tick-counter 100))
+                  (cache/clean-up! cache)
+                  ;; Checkpoint every X ticks
+                  (when (zero? (mod @tick-counter 100))
                     (run! (fn [app] ((app :checkpoint!))) apps))
+                  ;; Backup every X ticks
+                  (when (zero? (mod @tick-counter (* 15 60 10)))
+                    (run! (fn [app] ((app :backup!) backup-exec backup-fn))
+                      apps))
                   ;; render queue
                   (vreset! render-batch
                     (.toArray ^Collection (into [] (mapcat :conns) apps)))
@@ -250,34 +259,75 @@
     (markClosed [_] nil)
     (onClosed   [_ _] nil)))
 
-(defn new-app! [{:keys! [batch-fn domain db routes]}]
-  (let [q          (LinkedBlockingQueue/new)
-        write-conn (sqlite/new-write-conn! db)
-        conns      (ConcurrentHashMap/newKeySet)]
+(let [fmt (DateTimeFormatter/ofPattern "yyyy-MM-dd'T'HHmmss")]
+  (defn backup-file-path [app-name]
+    (str ".data/" app-name "/backups/"
+      (.format (LocalDateTime/now) fmt) "-database.db")))
+
+(defn new-app! [{:keys! [batch-fn domain db routes name]}]
+  (let [;; Ensure app data directories are created
+        _               (do (.mkdirs (io/file (str ".data/" name)))
+                            (.mkdirs (io/file (str ".data/" name "/backups"))))
+        ;; Update db name to be match app directory
+        db              (update db :name
+                          (fn [db-name] (str ".data/" name "/" db-name)))
+        q               (LinkedBlockingQueue/new)
+        write-conn      (sqlite/new-write-conn! db)
+        conns           (ConcurrentHashMap/newKeySet)
+        dirty?          (atom false)
+        backup-in-prog? (atom false)
+        checkpoint!     (fn checkpoint! []
+                          ;; Prevent checkpoints during backup
+                          (when-not @backup-in-prog?
+                            (sqlite/q write-conn
+                              {:raw "PRAGMA wal_checkpoint(TRUNCATE)"})))]
     {:routes         routes
      :conns          conns
      :domain         domain
      :new-read-conn! (fn [in-component?]
                        (sqlite/new-read-conn! db in-component?))
-     :checkpoint!    (fn checkpoint! []
-                       (sqlite/q write-conn
-                         {:raw "PRAGMA wal_checkpoint(TRUNCATE)"}))
+     :checkpoint!    checkpoint!
+     :backup!        (fn backup! [^ExecutorService backup-exec backup-fn]
+                       (when @dirty?
+                         (checkpoint!)
+                         (reset! backup-in-prog? true)
+                         (reset! dirty? false)
+                         ;; Only this code is run asynchronously
+                         (ExecutorService/.submit
+                           backup-exec
+                           ^Callable
+                           (fn []
+                             (try
+                               ;; As long as no checkpoint happens during the
+                               ;; backup the main db file will not change.
+                               (let [file-name (backup-file-path name)]
+                                 (backup-fn (db :name) file-name))
+                               (catch Throwable t
+                                 (repl-caught t)
+                                 (println
+                                   "ERROR: backup failed ... shuting down")
+                                 ;; If backups fail we shutdown
+                                 (System/exit 1))
+                               (finally (reset! backup-in-prog? false)))))))
      :batch!         (fn batch! []
                        (let [batch (ArrayList/new)]
                          (.drainTo q batch)
+                         (when-not (ArrayList/.isEmpty batch)
+                           (reset! dirty? true))
                          (batch-fn {:db write-conn :conns conns} (seq batch))))
      :tx!            (fn tx! [thunk] (LinkedBlockingQueue/.offer q thunk))}))
 
 (defn start-server!
   [{:keys [port tick-ms
            email mode render-pool-size render-buffer-size
-           fragment-cache-size apps csp-overrides]
+           fragment-cache-size apps csp-overrides backup-fn]
     :or   {port                8080
            tick-ms             100
            render-pool-size    (Runtime/.availableProcessors
                                  (Runtime/getRuntime))
            render-buffer-size  (* 32 16384)
-           fragment-cache-size (* 512 1024 1024)}}]
+           fragment-cache-size (* 512 1024 1024)
+           backup-fn           (fn [_ _] nil)}}]
   (assert (#{:test :dev :prod} mode))
   (let [port      (if (= mode :prod) 443 port)
         stream-fn (if (= mode :test)
@@ -290,7 +340,8 @@
                      :render-buffer-size  render-buffer-size
                      :fragment-cache-size fragment-cache-size
                      :apps                apps
-                     :tick-ms             tick-ms})
+                     :tick-ms             tick-ms
+                     :backup-fn           backup-fn})
         wrap-ctx  (fn [handler]
                     (fn [req]
                       (handler (assoc req ::h/stream-fn stream-fn))))

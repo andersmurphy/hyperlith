@@ -63,6 +63,7 @@
         (Thread/sleep 5)))))
 
 (let [url   "http://localhost:8080"
+      url  "https://checkboxes.andersmurphy.com"
       users (gen-users 500)]
   (println "Running against..." url)
   (views users (str url "/?u="))
