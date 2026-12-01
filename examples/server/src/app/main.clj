@@ -6,14 +6,16 @@
    [clojure.java.shell :as shell]
    [game-of-life.main :as gol]
    [hyperlith.core :as h]
+   [hyperlith.server :as server]
    [hyperlith.impl.sqlite :as d]
-   [hyperlith.impl.s3 :as s3]))
+   [hyperlith.impl.s3 :as s3]
+   [hyperlith.impl.util :as u]))
 
 (defonce app_ (atom nil))
 
 (defn start-app! [& {:keys [mode]}]
   (reset! app_
-    (h/start-server!
+    (server/start-server!
       {:apps               [boxes/app cells/app gol/app]
        :tick-ms            100
        :render-buffer-size (* 64 16384)
