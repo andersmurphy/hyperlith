@@ -29,14 +29,15 @@
            (shell/sh "zstd" "-3" "-T1" "-q" db-name
              "-o" output-name)
            (when (= mode :prod)
-             (s3/put-object!
-               {:access-key (h/env :s3-access-key)
-                :secret-key (h/env :s3-secret-key)
-                :region     "nbg1"
-                :bucket     "hyperlith"
-                :url        "your-objectstorage.com"}
-               output-name
-               (str "/" output-name)))
+             (u/retry 3
+               (s3/put-object!
+                 {:access-key (h/env :s3-access-key)
+                  :secret-key (h/env :s3-secret-key)
+                  :region     "nbg1"
+                  :bucket     "hyperlith"
+                  :url        "your-objectstorage.com"}
+                 output-name
+                 (str "/" output-name))))
            (shell/sh "rm" output-name)))})))
 
 (defn -main [& args]

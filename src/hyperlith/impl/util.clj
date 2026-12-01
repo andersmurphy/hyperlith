@@ -56,3 +56,11 @@
      (when-some ~bindings
        ~@body
        (recur))))
+
+(defmacro retry [max-retries & forms]
+  (if (zero? max-retries)
+    `(do ~@forms)
+    `(try
+       ~@forms
+       (catch Throwable _#
+         (retry ~(dec max-retries) ~@forms)))))
