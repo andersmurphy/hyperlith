@@ -237,15 +237,16 @@
         (if-let [b (cache/get cache (.k ^Component node))]
           (.put out ^bytes b)
           (cache/put cache (.k ^Component node)
-            (let [in    ^Volatile (.in-component? lane-ctx)
-                  start (.position out)]
+            (let [in      ^Volatile (.in-component? lane-ctx)
+                  start   (.position out)
+                  prev-in @in]
               (vreset! in node)
               (try
                 (write-node lane-ctx ((.f ^Component node))
                   out)
 
                 (region->byte-array! out start)
-                (finally (vreset! in nil)))))))
+                (finally (vreset! in prev-in)))))))
 
       (instance? Sequential node)
       (write-collection lane-ctx out node)
