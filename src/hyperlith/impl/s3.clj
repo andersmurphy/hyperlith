@@ -4,7 +4,7 @@
             [clojure.string :as str]
             [clojure.xml :as xml]
             [hyperlith.impl.crypto :as crypto])
-  (:import [java.time ZoneOffset ZonedDateTime]
+  (:import [java.time Instant ZoneOffset ZonedDateTime Duration]
            [java.time.format DateTimeFormatter]))
 
 (def s3-date-formatter
@@ -43,12 +43,7 @@
   (->> @(http/get (str "https://"bucket"."region"."url "/")
           {:headers (auth-headers opts "GET" "/")})
     :body
-    xml/parse
-    :content
-    (filter (fn [{:keys [tag]}]  (= tag :Contents)))
-    (mapcat :content)
-    (filter (fn [{:keys [tag]}]  (= tag :Key)))
-    (mapcat :content)))
+    xml/parse))
 
 (defn get-object
   [{:keys! [region bucket url] :as opts} src-path]
@@ -69,9 +64,24 @@
 (defn delete-object!
   [{:keys! [region bucket url] :as opts} dst-path]
   @(http/delete (str "https://"bucket"."region"."url dst-path)
-     {:headers (auth-headers opts "DELETE" dst-path)}))
+     {:headers (auth-headers opts "DELETE" (str "/" dst-path))}))
+
+(defn objects-older-than-30days [objects]
+  (let [now (Instant/now)
+        t30 (.minus now (Duration/ofDays 30))]
+    (into []
+      (comp
+        (map :content)
+        (map (fn [content]
+               (filter (fn [{:keys [tag]}]  (#{:Key :LastModified} tag))
+                 content)))
+        (remove empty?)
+        (map (fn [[{[k] :content} {[t] :content}]] [t k]))
+        (filter (fn [[t _]] (.isBefore (Instant/parse t) t30))))
+      (-> objects :content))))
 
 (comment
+  
   (require '[hyperlith.impl.env :as h])
 
   (def data
@@ -83,6 +93,18 @@
        :url        "your-objectstorage.com"}))
 
   (->> data count)
+  (->> data objects-older-than-30days count)
+
+  (->> data
+    objects-older-than-30days
+    (run! (fn [[_ k]]
+            (delete-object!
+              {:access-key (h/env :s3-access-key)
+               :secret-key (h/env :s3-secret-key)
+               :region     "nbg1"
+               :bucket     "hyperlith"
+               :url        "your-objectstorage.com"}
+              k))))
 
   (->> (get-object
         {:access-key (h/env :s3-access-key)
