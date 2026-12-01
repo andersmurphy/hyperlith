@@ -1,5 +1,5 @@
 (ns hyperlith.impl.util
-  (:refer-clojure :exclude [merge parse-long])
+  (:refer-clojure :exclude [parse-long])
   (:require [clojure.java.io :as io])
   (:import (java.io InputStream)))
 
@@ -14,11 +14,11 @@
         [cur val])
       val)))
 
-(defn parse-long ^long
+(defn parse-long
   ([x]
    (parse-long x nil))
   ([x default]
-   (if (string? x) (Long/parseLong x) default)))
+   (if (string? x) (clojure.core/parse-long x) default)))
 
 (defn resource->bytes [resource]
   (-> resource io/input-stream InputStream/.readAllBytes))
