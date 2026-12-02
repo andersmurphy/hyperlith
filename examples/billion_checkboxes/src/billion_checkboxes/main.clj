@@ -51,10 +51,7 @@
         white  "#FFF1E8"
         accent "#FFA300"]
     (h/static-css
-      [["*, *::before, *::after"
-        {:box-sizing :border-box
-         :margin     0
-         :padding    0}]
+      [h/default-styles
 
        [:html
         {:font-family "Arial, Helvetica, sans-serif"

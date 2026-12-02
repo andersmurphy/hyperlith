@@ -27,10 +27,7 @@
   (let [accent "#008751"
         other  "#FF004D"]
     (h/static-css
-      [["*, *::before, *::after"
-        {:box-sizing :border-box
-         :margin     0
-         :padding    0}]
+      [h/default-styles
 
        [:.toast
         {:animation      "pop .3s ease"

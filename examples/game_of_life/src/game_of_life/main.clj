@@ -13,10 +13,7 @@
   (let [black           :black
         cell-transition "background 0.2s ease"]
     (h/static-css
-      [["*, *::before, *::after"
-        {:box-sizing :border-box
-         :margin     0
-         :padding    0}]
+      [h/default-styles
 
        [:html
         {:font-family "Arial, Helvetica, sans-serif"

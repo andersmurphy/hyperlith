@@ -61,3 +61,19 @@
 
   (defn -- [css-var-name]
     (str "var(--" (to-str css-var-name) ")")))
+
+(def default-styles
+  (seq
+    [["*, *::before, *::after"
+      {:box-sizing :border-box
+       :margin     0
+       :padding    0}]
+
+     ["@view-transition" {:navigation :auto}]
+     ["::view-transition-old(root)"
+      {:animation      "hold-old-page 100ms both"
+       :mix-blend-mode :both}]
+     ["::view-transition-new(root)"
+      {:animation :none
+       :opacity   0}]
+     ["@keyframes hold-old-page" "{from, to { opacity: 1;}}"]]))

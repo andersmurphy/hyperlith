@@ -22,7 +22,7 @@
        :email              (h/env :email)
        :mode               mode
        :csp-overrides
-       {:frame-ancestors ["'none'" "https://andersmurphy.com"]}
+       {:frame-ancestors ["https://andersmurphy.com"]}
        :backup-fn
        (fn [db-name output-name]
          (let [output-name (str output-name ".zst")]

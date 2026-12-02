@@ -44,7 +44,8 @@
   ;; CSS
   [hyperlith.impl.css
    static-css
-   --]
+   --
+   default-styles]
   ;; ASSETS
   [hyperlith.impl.assets
    static-asset]
