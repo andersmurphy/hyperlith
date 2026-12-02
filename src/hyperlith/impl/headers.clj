@@ -56,12 +56,14 @@
         (assoc default-headers
           "Content-Security-Policy"
           (csp-data->str (u/fast-merge csp-data csp-overrides)))
-        merge-defaults     (fn [x] (u/fast-merge default-headers x))
         empty-body-headers {"Strict-Transport-Security" strict-transport
-                            "Cache-Control"             "no-store"}]
+                            "Cache-Control"             "no-store"}
+        merge-headers      (fn [headers defaults]
+                             (u/fast-merge defaults headers))]
     (fn [req]
       (let [resp (handler req)]
-        (if (:body resp)
-          (update resp :headers merge-defaults)
-          ;; If we don't have a body we still want to be strict and no-store
-          (assoc resp :headers empty-body-headers))))))
+        (update resp :headers merge-headers
+          (if (:body resp)
+            default-headers
+            ;; If we don't have a body we still want to be strict and no-store
+            empty-body-headers))))))
