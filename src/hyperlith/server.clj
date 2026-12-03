@@ -135,11 +135,11 @@
               (while (not (Thread/interrupted))
                 (let [next-tick (+ (System/currentTimeMillis)
                                   tick-ms)]
-                  (try
-                    (run! (fn [app] ((app :batch!))) apps)
-                    (catch Throwable t
-                      (repl-caught t)
-                      (flush)))
+                  (run! (fn [app] (try ((app :batch!))
+                                       (catch Throwable t
+                                         (repl-caught t)
+                                         (flush))))
+                    apps)
                   ;; Wait until all renders complete
                   (.await ^CyclicBarrier done-b)
                   ;; Cache maintenance while no renders are running
