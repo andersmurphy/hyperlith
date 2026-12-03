@@ -488,7 +488,7 @@
      :type  "number" :data-bind "jumpy"
      :data-effect
      (str  "$view-y;@peek(() => {$jumpy = "(scroll->cell-xy-js "$view-y")"})")}]
-   [:div {:class "button" :data-action handler-jump}
+   [:div {:class "button" :data-action (handler-jump :path)}
     [:strong {:class "pe-none"} "JUMP"]]
    [:div {:class             "button"
           :data-action       (handler-share :path)
