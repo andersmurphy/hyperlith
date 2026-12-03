@@ -52,14 +52,12 @@
                   [:html  {:lang "en"}
                    [:head
                     [:meta {:charset "UTF-8"}]
-                    (when head-hiccup head-hiccup)
                     ;; Scripts
-                    [:script {:id    "js"
-                              :defer true :type "module"
-                              :src   (datastar :path)}]
+                    [:script {:id "js" :type "module" :src (datastar :path)}]
                     ;; Enables responsiveness on mobile devices
                     [:meta {:name    "viewport"
-                            :content "width=device-width, initial-scale=1.0"}]]
+                            :content "width=device-width, initial-scale=1.0"}]
+                    (when head-hiccup head-hiccup)]
                    [:body
                     [:div {:data-signals:tabid tabid-js}]
                     [:div {:data-init              on-load-js
@@ -71,24 +69,14 @@
                     [:main {:id "morph"}]]]]
                html/html->bytes-oneshot)]
     {:status  200
-     ;; Etags ensure the shim is only sent again if it's contents have changed
      :headers {"Content-Encoding" "zstd"
-               "ETag" ;; ETags require quotes see RFC 9110
-               (str \" (crypto/base64 (crypto/digest body)) \")
-               "Cache-Control"
-               "public, max-age=0, stale-while-revalidate=31536000"}
+               "Cache-Control"    "public, max-age=600"}
      :body    (-> body (zstd/compress 19))}))
 
 (defn- shim-handler [{:keys! [shim-headers]}]
-  (let [resp (build-shim-page-resp shim-headers)
-        etag ((:headers resp) "ETag")]
-    (fn handler [req]
-      (if (= ((:headers req) "if-none-match") etag)
-        {:headers {"ETag" etag
-                   "Cache-Control"
-                   "public, max-age=0, stale-while-revalidate=31536000"}
-         :status  304}
-        resp))))
+  (let [resp (build-shim-page-resp shim-headers)]
+    (fn handler [_]
+      resp)))
 
 (defn action-handler [thunk {:keys! [path]}]
   {:path   path

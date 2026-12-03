@@ -71,7 +71,7 @@
 
      ["@view-transition" {:navigation :auto}]
      ["::view-transition-old(root)"
-      {:animation      "hold-old-page 100ms both"
+      {:animation      "hold-old-page 300ms both"
        :mix-blend-mode :both}]
      ["::view-transition-new(root)"
       {:animation :none
