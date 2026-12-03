@@ -136,14 +136,16 @@
 (defn- prepare-cached [^Conn conn query params arena]
   (let [stmt-cache (.stmt-cache conn)
         pdb        (.pdb conn)
-        bind-fn    (or (cache/get stmt-cache query)
+        v          (or (cache/get stmt-cache query)
                      (let [[sql & param-fns] (hsql/format-dsl query
                                                {:params params})
                            stmt              (prepare-v3 pdb sql)
-                           bind-fn           (gen-bind-fn stmt param-fns)]
-                       (cache/put stmt-cache query bind-fn)
-                       bind-fn))]
-    (bind-fn params arena)))
+                           bind-fn           (gen-bind-fn stmt param-fns)
+                           v                 {:bind-fn bind-fn
+                                              :stmt    stmt}]
+                       (cache/put stmt-cache query v)
+                       v))]
+    ((v :bind-fn) params arena)))
 
 (defmacro with-stmt-reset
   {:clj-kondo/lint-as 'clojure.core/with-open}
@@ -240,13 +242,15 @@
                      (bit-or 0x00000002 0x00000004))
         *pdb       (open-v2 db-name flags nil)
         stmt-cache (cache/init
-                     {:max-entries max-entries                      
+                     {:max-entries      max-entries
                       :executor
                       ;; As each connection has it's own cache maintenance
                       ;; can be done inline.
                       (reify java.util.concurrent.Executor
                         (execute [_ task]
-                          (.run ^Runnable task)))})
+                          (.run ^Runnable task)))
+                      :removal-listener (fn [_ v _]
+                                          (Sqlite/finalizeStmt (:stmt v)))})
         conn       (map->Conn
                      {:pdb            *pdb
                       :stmt-cache     stmt-cache

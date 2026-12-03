@@ -3,13 +3,14 @@
   (:import [com.github.benmanes.caffeine.cache Caffeine Cache]))
 
 (defn init ^Cache
-  [{:keys [max-weight max-entries weigher executor]}]
+  [{:keys [max-weight max-entries weigher executor removal-listener]}]
   (cond-> (Caffeine/newBuilder)
-    max-entries (.maximumSize   max-entries)
-    max-weight  (.maximumWeight max-weight)
-    weigher     (.weigher       weigher)
-    executor    (.executor executor)
-    true        (.build)))
+    max-entries      (.maximumSize   max-entries)
+    max-weight       (.maximumWeight max-weight)
+    weigher          (.weigher       weigher)
+    removal-listener (.removalListener removal-listener)
+    executor (.executor executor)
+    true     (.build)))
 
 (defn lookup-or-miss [^Cache cache k f]
   (.get cache k f))
