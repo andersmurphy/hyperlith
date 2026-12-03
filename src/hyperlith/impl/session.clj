@@ -5,7 +5,7 @@
 (defn get-sid [req]
   (try ;; In case we get garbage
     (some->> ((:headers req) "cookie")
-      (re-find #"__Host-sid=([^;^ ]+)")
+      (re-find #"(?:^|;\s*)__Host-sid=([^;]+)")
       second)
     (catch Throwable _)))
 
