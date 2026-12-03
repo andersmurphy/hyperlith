@@ -74,7 +74,9 @@
      ;; Etags ensure the shim is only sent again if it's contents have changed
      :headers {"Content-Encoding" "zstd"
                "ETag" ;; ETags require quotes see RFC 9110
-               (str \" (crypto/base64 (crypto/digest body)) \")}
+               (str \" (crypto/base64 (crypto/digest body)) \")
+               "Cache-Control"
+               "public, max-age=0, stale-while-revalidate=31536000"}
      :body    (-> body (zstd/compress 19))}))
 
 (defn- shim-handler [{:keys! [shim-headers]}]
@@ -82,8 +84,9 @@
         etag ((:headers resp) "ETag")]
     (fn handler [req]
       (if (= ((:headers req) "if-none-match") etag)
-        {:headers {"ETag"          etag
-                   "Cache-Control" "no-cache, must-revalidate"}
+        {:headers {"ETag" etag
+                   "Cache-Control"
+                   "public, max-age=0, stale-while-revalidate=31536000"}
          :status  304}
         resp))))
 
