@@ -47,9 +47,7 @@
 (def white "#FFF1E8")
 
 (def css
-  (let [black  "#000000"
-        white  "#FFF1E8"
-        accent "#FFA300"]
+  (let [accent "#FFA300"]
     (h/static-css
       [h/default-styles
 
@@ -138,7 +136,8 @@
        (map-indexed
          (fn [i x]
            [(str ".box[data-color='"(inc i)"']::before, "
-              ".palette-item[data-color='"(inc i)"']")
+              ".palette-item[data-color='"(inc i)"'], "
+              ".palette-current[data-color='"(inc i)"']")
             {:background-color (format "#%06X" x)}])
          palette)
 
@@ -156,23 +155,37 @@
          :pointer-events :none}]
 
        [:.palette
-        {:margin-block          :5px
+        {:position       :relative
+         :width          :fit-content
+         :pointer-events :none}]
+
+       [:.palette-current
+        {:height         :2.3rem
+         :aspect-ratio   "1/1"
+         :font-size      :1.2rem
+         :border-radius  :0.15em
+         :border         "0.15em solid currentColor"
+         :pointer-events :all
+         :padding        :5px}]
+
+       [:.palette-popover
+        {:position              :absolute
+         :bottom                "calc(100% + 5px)"
          :font-size             :1.2rem
-         :background            white
-         :width                 "min(100% - 2rem , 62rem)"
+         :right                 0
+         :z-index               5
          :display               :grid
-         :gap                   :10px
-         :grid-template-columns "repeat(auto-fill, 2rem)"
-         :pointer-events        :none}]
+         :grid-template-columns "repeat(7, 2rem)"
+         :gap                   :8px
+         :padding               :8px
+         :background            white
+         :border                "0.15em solid currentColor"
+         :border-radius         :0.15em}]
 
        [:.palette-item
         {:aspect-ratio   "1/1"
          :border-radius  :0.15em
          :pointer-events :all}]
-
-       [:.palette-selected
-        {:outline        "0.15em solid currentColor"
-         :pointer-events :none}]
 
        [:.jump
         {:display        :flex
@@ -190,7 +203,7 @@
 
        [:.jump-input
         {:background    white
-         :width         :6rem
+         :width         :4.3rem
          :font-size     :1.2rem
          :border-radius :0.15em
          :border        "0.15em solid currentColor"
@@ -286,7 +299,8 @@
     (when (<= 0 color (dec (count states)))
       (tx!
         (fn [db _]
-          (update-tab-data! db sid tabid #(assoc % :color color)))))))
+          (update-tab-data! db sid tabid
+            #(assoc % :color color :palette-open false)))))))
 
 (defaction handler-check {:path "/check"}
   [{::h/keys                    [sid tabid tx!]
@@ -323,6 +337,12 @@
                         (byte user-color)
                         (byte 0)))
                     chunk)))))))))
+
+(defaction handler-palette-toggle {:path "/palette-toggle"}
+  [{::h/keys [sid tabid tx!]}]
+  (tx!
+    (fn [db _]
+      (update-tab-data! db sid tabid #(update % :palette-open not)))))
 
 (defn scroll-to-xy-js [^long x ^long y]
   (str
@@ -405,18 +425,22 @@
 
 (def copy-xy-to-clipboard-js "navigator.clipboard.writeText(`https://checkboxes.andersmurphy.com?x=${$jumpx}&y=${$jumpy}`)")
 
-(defc Palette [current-selected]
-  {:key [Palette current-selected]}
+(defc Palette [current-selected open?]
+  {:key [Palette current-selected open?]}
   [:div {:class "palette"}
-   (mapv (fn [state]
-           [:div
-            {:data-id     state
-             :data-action (handler-palette :path)
-             :data-color  state
-             :class
-             ["palette-item" (when (= current-selected state)
-                               "palette-selected")]}])
-     (subvec states 1))])
+   [:div {:class       "palette-current"
+          :data-id     current-selected
+          :data-color  current-selected
+          :data-action (handler-palette-toggle :path)}]
+   (when open?
+     [:div {:class "palette-popover"}
+      (mapv (fn [state]
+              [:div
+               {:data-id     state
+                :data-action (handler-palette :path)
+                :data-color  state
+                :class       "palette-item"}])
+        (subvec states 1))])])
 
 (def shim-headers
   [[:link {:id "css" :rel "stylesheet" :type "text/css" :href (css :path)}]
@@ -447,13 +471,13 @@
     " - "
     [:a {:href "https://github.com/andersmurphy/hyperlith/blob/master/examples/billion_checkboxes/src/billion_checkboxes/main.clj"} "source"]
     " - "
-    [:a {:href "https://andersmurphy.com/about"} "blog"]]
-   [:a {:href "/?x=0&y=0"} "TOP CORNER"]])
+    [:a {:href "https://andersmurphy.com/about"} "blog"]
+    " - "
+    [:a {:href "/?x=0&y=0"} "TOP"]]])
 
 (defc Jump []
   {:key Jump}
-  [:div {:class "jump"}
-   [:h2 "X:"]
+  [[:h2 "X:"]
    [:input {:class "jump-input"
             :type  "number" :data-bind "jumpx"
             :data-effect
@@ -488,7 +512,8 @@
         init-jump-y                                     (h/parse-long y 0)
         tab-data                                        (get-tab-data db sid tabid)
         {:keys [x y height width share-id
-                share-x share-y jump-x jump-y jump-id]} tab-data]
+                share-x share-y jump-x jump-y jump-id palette-open]}
+        tab-data]
     [[:link {:id "css" :rel "stylesheet" :type "text/css" :href (css :path)}]
      [:main
       {:id                "morph"
@@ -515,8 +540,9 @@
        {:class     "controls-wrapper"
         ;; firefox sometimes preserves scroll on refresh and we don't want that
         :data-init (scroll-to-xy-js init-jump-x init-jump-y)}
-       (Jump)
-       (Palette (or (:color tab-data) 1))
+       [:div {:class "jump"}
+        (Jump)
+        (Palette (or (:color tab-data) 1) palette-open)]
        (Info)]
       (when share-id
         [:div {:id share-id :data-ignore-morph true}
@@ -566,7 +592,8 @@
           handler-check
           handler-jump
           handler-share
-          handler-root])
+          handler-root
+          handler-palette-toggle])
     (apply merge)))
 
 (def app
