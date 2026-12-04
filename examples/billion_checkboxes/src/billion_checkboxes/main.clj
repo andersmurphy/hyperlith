@@ -300,6 +300,14 @@
 (def ^byte/1 blank-chunk
   (byte-array (* chunk-size chunk-size)))
 
+(defn close-popovers!
+  ([db sid tabid]
+   (close-popovers! db sid tabid nil))
+  ([db sid tabid selected]
+   (let [popovers (disj #{:palette-open :info-open} selected)]
+     (update-tab-data! db sid tabid
+       #(apply assoc % (mapcat (fn [p] [p false]) popovers))))))
+
 (defaction handler-scroll {:path "/scroll"}
   [{::h/keys [sid tabid tx!] {:keys [view-x view-y]} :body}]
   (tx!
@@ -340,6 +348,7 @@
               (>= (dec (* board-size board-size)) chunk-id 0))
         (tx!
           (fn [db chunk-cache]
+            (close-popovers! db sid tabid)
             (let [user-color (or (:color (get-tab-data db sid tabid)) 1)
                   chunk      (or (@chunk-cache chunk-id)
                                (-> (d/q db '{select [data]
@@ -369,12 +378,14 @@
   [{::h/keys [sid tabid tx!]}]
   (tx!
     (fn [db _]
+      (close-popovers! db sid tabid :palette-open)
       (update-tab-data! db sid tabid #(update % :palette-open not)))))
 
 (defaction handler-info-toggle {:path "/info-toggle"}
   [{::h/keys [sid tabid tx!]}]
   (tx!
     (fn [db _]
+      (close-popovers! db sid tabid :info-open)
       (update-tab-data! db sid tabid #(update % :info-open not)))))
 
 (defn scroll-to-xy-js [^long x ^long y]
@@ -386,6 +397,7 @@
   [{::h/keys [sid tabid tx!] {:keys [jumpx jumpy]} :body}]
   (tx!
     (fn [db _]
+      (close-popovers! db sid tabid)
       (update-tab-data! db sid tabid
         #(assoc % :jump-x jumpx :jump-y jumpy :jump-id (h/new-uid))))))
 
@@ -393,6 +405,7 @@
   [{::h/keys [sid tabid tx!] {:keys [jumpx jumpy]} :body}]
   (tx!
     (fn [db _]
+      (close-popovers! db sid tabid)
       (update-tab-data! db sid tabid
         #(assoc % :share-x jumpx :share-y jumpy :share-id (h/new-uid))))))
 
@@ -501,7 +514,7 @@
 (defc InfoPopover []
   {:key InfoPopover}
   [:div {:class "info-popover"}
-   [:h1 "One Billion Checkboxes"]
+   [:h1 {:class "pe-none"} "One Billion Checkboxes"]
    [:p "Built using "
     [:a {:href "https://clojure.org/"} "Clojure"]
     " and "
