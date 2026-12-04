@@ -84,20 +84,26 @@
          :max-height     :100dvh
          :width          :100dvw
          :max-width      :100dvw
-         :padding-inline :2dvw
-         :padding-block  :2dvh
          :gap            :5px
          :display        :flex
          :flex-direction :column}]
 
        [:.view-wrapper
         {:min-height (str cell-size-px "px")
-         :min-width  (str cell-size-px "px")}]
+         :min-width  (str cell-size-px "px")
+         :position       :relative}]
 
        [:.controls-wrapper
-        {:gap            :5px
-         :display        :flex
-         :flex-direction :column}]
+        {:position       :fixed
+         :left           :16px
+         :bottom         :24px
+         :z-index        4
+         :pointer-events :none
+         :padding        :8px
+         :background     white
+         :border         "0.15em solid currentColor"
+         :border-radius  :0.15em
+         :font-size      :1.2rem}]
 
        [:.chunk
         {:background               white
@@ -168,10 +174,10 @@
          :padding        :5px}]
 
        [:.palette-popover
-        {:position               :absolute
+        {:position               :fixed
          :position-anchor        :--palette-anchor
          :position-area          :top
-         :margin                 :5px
+         :margin                 :16px
          :font-size              :1.2rem
          :z-index                5
          :display                :grid
@@ -184,12 +190,12 @@
 
        [:.palette-item
         {:aspect-ratio   "1/1"
-         :border-radius  :0.15em
-         :pointer-events :all}]
+         :border-radius  :0.15em}]
 
        [:.info
         {:anchor-name    :--info-anchor
-         :pointer-events :none}]
+         :pointer-events :none
+         :position       :relative}]
 
        [:.info-button
         {:height         :2.3rem
@@ -202,10 +208,10 @@
          :text-align     :center}]
 
        [:.info-popover
-        {:position        :absolute
+        {:position        :fixed
          :position-anchor :--info-anchor
          :position-area   :top
-         :margin          :5px
+         :margin          :16px
          :font-size       :1.2rem
          :z-index         5
          :padding         :8px
@@ -229,19 +235,21 @@
        [:a {:color accent}]
 
        [:.jump-input
-        {:background    white
-         :width         :4.3rem
-         :font-size     :1.2rem
-         :border-radius :0.15em
-         :border        "0.15em solid currentColor"
-         :padding       :5px}]
+        {:background     white
+         :width          :4.3rem
+         :font-size      :1.2rem
+         :border-radius  :0.15em
+         :border         "0.15em solid currentColor"
+         :padding        :5px
+         :pointer-events :all}]
 
        [:.button
-        {:background    white
-         :font-size     :1.2rem
-         :border-radius :0.15em
-         :border        "0.15em solid currentColor"
-         :padding       :5px}]
+        {:background     white
+         :font-size      :1.2rem
+         :border-radius  :0.15em
+         :border         "0.15em solid currentColor"
+         :padding        :5px
+         :pointer-events :all}]
 
        [:.toast
         {:backdrop-filter "blur(5px)"
@@ -253,11 +261,11 @@
          :display         :grid
          :place-items     :center
          :text-align      :center
-         :z-index         10}]
+         :z-index         10
+         :animation       :none}]
 
        [:.toast-card
-        {:animation      "pop .3s ease"
-         :pointer-events :none
+        {:pointer-events :none
          :background     white
          :font-size      :1.2rem
          :border-radius  :0.15em
@@ -593,15 +601,15 @@
                     :view-size          height
                     :item-count-fn      (fn [] board-size)
                     :chunk-size         chunk-size}
-          :item-fn (partial UserView db)})]
-      [:div
-       {:class     "controls-wrapper"
-        ;; firefox sometimes preserves scroll on refresh and we don't want that
-        :data-init (scroll-to-xy-js init-jump-x init-jump-y)}
-       [:div {:class "jump"}
-        (Jump)
-        (Palette (or (:color tab-data) 1) palette-open)
-        (Info info-open)]]
+          :item-fn (partial UserView db)})
+       [:div
+        {:class     "controls-wrapper"
+         ;; firefox sometimes preserves scroll on refresh and we don't want that
+         :data-init (scroll-to-xy-js init-jump-x init-jump-y)}
+        [:div {:class "jump"}
+         (Jump)
+         (Palette (or (:color tab-data) 1) palette-open)
+         (Info info-open)]]]
       (when share-id
         [:div {:id share-id :data-ignore-morph true}
          [:div {:data-on:mousedown "el.remove()" :class "toast"}
