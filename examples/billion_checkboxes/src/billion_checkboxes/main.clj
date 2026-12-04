@@ -187,6 +187,33 @@
          :border-radius  :0.15em
          :pointer-events :all}]
 
+       [:.info
+        {:anchor-name    :--info-anchor
+         :pointer-events :none}]
+
+       [:.info-button
+        {:height         :2.3rem
+         :aspect-ratio   "1/1"
+         :font-size      :1.2rem
+         :border-radius  :0.15em
+         :border         "0.15em solid currentColor"
+         :pointer-events :all
+         :padding        :5px
+         :text-align     :center}]
+
+       [:.info-popover
+        {:position        :absolute
+         :position-anchor :--info-anchor
+         :position-area   :top
+         :margin          :5px
+         :font-size       :1.2rem
+         :z-index         5
+         :padding         :8px
+         :background      white
+         :border          "0.15em solid currentColor"
+         :border-radius   :0.15em
+         :pointer-events  :all}]
+
        [:.jump
         {:display        :flex
          :gap            :5px
@@ -344,6 +371,12 @@
     (fn [db _]
       (update-tab-data! db sid tabid #(update % :palette-open not)))))
 
+(defaction handler-info-toggle {:path "/info-toggle"}
+  [{::h/keys [sid tabid tx!]}]
+  (tx!
+    (fn [db _]
+      (update-tab-data! db sid tabid #(update % :info-open not)))))
+
 (defn scroll-to-xy-js [^long x ^long y]
   (str
     "$_view.scroll(" (int (* (/ x size) board-size-px))
@@ -425,6 +458,17 @@
 
 (def copy-xy-to-clipboard-js "navigator.clipboard.writeText(`https://checkboxes.andersmurphy.com?x=${$jumpx}&y=${$jumpy}`)")
 
+(defc PalettePopover []
+  {:key [PalettePopover]}
+  [:div {:class "palette-popover"}
+   (mapv (fn [state]
+           [:div
+            {:data-id     state
+             :data-action (handler-palette :path)
+             :data-color  state
+             :class       "palette-item"}])
+     (subvec states 1))])
+
 (defc Palette [current-selected open?]
   {:key [Palette current-selected open?]}
   [:div {:class "palette"}
@@ -433,14 +477,7 @@
           :data-color  current-selected
           :data-action (handler-palette-toggle :path)}]
    (when open?
-     [:div {:class "palette-popover"}
-      (mapv (fn [state]
-              [:div
-               {:data-id     state
-                :data-action (handler-palette :path)
-                :data-color  state
-                :class       "palette-item"}])
-        (subvec states 1))])])
+     (PalettePopover))])
 
 (def shim-headers
   [[:link {:id "css" :rel "stylesheet" :type "text/css" :href (css :path)}]
@@ -461,9 +498,10 @@
     "setTimeout(() => evt.target.classList.remove('pop'), 300)"
     "}"))
 
-(defc Info []
-  {:key Info}
-  [[:h1 "One Billion Checkboxes"]
+(defc InfoPopover []
+  {:key InfoPopover}
+  [:div {:class "info-popover"}
+   [:h1 "One Billion Checkboxes"]
    [:p "Built using "
     [:a {:href "https://clojure.org/"} "Clojure"]
     " and "
@@ -472,6 +510,14 @@
     [:a {:href "https://github.com/andersmurphy/hyperlith/blob/master/examples/billion_checkboxes/src/billion_checkboxes/main.clj"} "source"]
     " - "
     [:a {:href "https://andersmurphy.com/about"} "blog"]]])
+
+(defc Info [open?]
+  {:key [Info open?]}
+  [:div {:class "info"}
+   [:div {:class       "info-button"
+          :data-action (handler-info-toggle :path)}
+    [:strong {:class "pe-none"} "?"]]
+   (when open? (InfoPopover))])
 
 (defc Jump []
   {:key Jump}
@@ -510,7 +556,8 @@
         init-jump-y                                     (h/parse-long y 0)
         tab-data                                        (get-tab-data db sid tabid)
         {:keys [x y height width share-id
-                share-x share-y jump-x jump-y jump-id palette-open]}
+                share-x share-y jump-x jump-y jump-id palette-open
+                info-open]}
         tab-data]
     [[:link {:id "css" :rel "stylesheet" :type "text/css" :href (css :path)}]
      [:main
@@ -540,8 +587,8 @@
         :data-init (scroll-to-xy-js init-jump-x init-jump-y)}
        [:div {:class "jump"}
         (Jump)
-        (Palette (or (:color tab-data) 1) palette-open)]
-       (Info)]
+        (Palette (or (:color tab-data) 1) palette-open)
+        (Info info-open)]]
       (when share-id
         [:div {:id share-id :data-ignore-morph true}
          [:div {:data-on:mousedown "el.remove()" :class "toast"}
@@ -591,7 +638,8 @@
           handler-jump
           handler-share
           handler-root
-          handler-palette-toggle])
+          handler-palette-toggle
+          handler-info-toggle])
     (apply merge)))
 
 (def app
