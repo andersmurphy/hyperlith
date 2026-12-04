@@ -471,9 +471,7 @@
     " - "
     [:a {:href "https://github.com/andersmurphy/hyperlith/blob/master/examples/billion_checkboxes/src/billion_checkboxes/main.clj"} "source"]
     " - "
-    [:a {:href "https://andersmurphy.com/about"} "blog"]
-    " - "
-    [:a {:href "/?x=0&y=0"} "TOP"]]])
+    [:a {:href "https://andersmurphy.com/about"} "blog"]]])
 
 (defc Jump []
   {:key Jump}
