@@ -93,12 +93,22 @@
          :min-width  (str cell-size-px "px")
          :position       :relative}]
 
-       [:.controls-wrapper
+       ["@position-try --above"
+        {:position-area "top span-right"
+         :margin "0 0 8px 0"}]
+
+       [:.control-anchor
         {:position       :fixed
          :left           :16px
          :bottom         :24px
          :z-index        4
-         :pointer-events :none
+         :pointer-events :none}]
+
+       [:.control-wrapper
+        {:display        :flex
+         :gap            :5px
+         :flex-direction :row
+         :align-items    :center
          :padding        :8px
          :background     white
          :border         "0.15em solid currentColor"
@@ -220,13 +230,6 @@
          :border          "0.15em solid currentColor"
          :border-radius   :0.15em
          :pointer-events  :all}]
-
-       [:.jump
-        {:display        :flex
-         :gap            :5px
-         :flex-direction :row
-         :flex-wrap      :wrap
-         :align-items    :center}]
 
        ["input[type=\"number\"]:focus"
         {:outline       :none
@@ -555,11 +558,14 @@
      :data-effect
      (str  "$view-y;@peek(() => {$jumpy = "(scroll->cell-xy-js "$view-y")"})")}]
    [:div {:class "button" :data-action (handler-jump :path)}
-    [:strong {:class "pe-none"} "JUMP"]]
-   [:div {:class             "button"
-          :data-action       (handler-share :path)
-          :data-on:mousedown copy-xy-to-clipboard-js}
-    [:strong {:class "pe-none"} "SHARE"]]])
+    [:strong {:class "pe-none"} "JUMP"]]])
+
+(defc Share []
+  {:key Share}
+  [:div {:class             "button"
+         :data-action       (handler-share :path)
+         :data-on:mousedown copy-xy-to-clipboard-js}
+   [:strong {:class "pe-none"} "SHARE"]])
 
 (def Virtual
   (vs/virtual
@@ -604,11 +610,19 @@
                     :chunk-size         chunk-size}
           :item-fn (partial UserView db)})
        [:div
-        {:class     "controls-wrapper"
+        {:class     "control-anchor"
          ;; firefox sometimes preserves scroll on refresh and we don't want that
          :data-init (scroll-to-xy-js init-jump-x init-jump-y)}
-        [:div {:class "jump"}
-         (Jump)
+        [:div {:class "control-wrapper"
+               :style {:anchor-name :--jump-anchor :pointer-events :none}}
+         (Jump)]
+        [:div {:class "control-wrapper"
+               :style {:position               :fixed
+                       :position-anchor        :--jump-anchor
+                       :position-area          :right
+                       :position-try-fallbacks :--above
+                       :margin                 :8px}}
+         (Share)
          (Palette (or (:color tab-data) 1) palette-open)
          (Info info-open)]]]
       (when share-id
