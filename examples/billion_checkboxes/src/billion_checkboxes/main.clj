@@ -174,19 +174,20 @@
          :padding        :5px}]
 
        [:.palette-popover
-        {:position               :fixed
-         :position-anchor        :--palette-anchor
-         :position-area          :top
-         :margin                 :16px
-         :font-size              :1.2rem
-         :z-index                5
-         :display                :grid
-         :grid-template-columns  "repeat(7, 2rem)"
-         :gap                    :8px
-         :padding                :8px
-         :background             white
-         :border                 "0.15em solid currentColor"
-         :border-radius          :0.15em}]
+        {:position              :fixed
+         :position-anchor       :--palette-anchor
+         :position-area         :top
+         :margin                :16px
+         :font-size             :1.2rem
+         :z-index               5
+         :display               :grid
+         :grid-template-columns "repeat(7, 2rem)"
+         :gap                   :8px
+         :padding               :8px
+         :background            white
+         :border                "0.15em solid currentColor"
+         :border-radius         :0.15em
+         :pointer-events        :all}]
 
        [:.palette-item
         {:aspect-ratio   "1/1"
