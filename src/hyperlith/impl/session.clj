@@ -10,7 +10,7 @@
     (catch Throwable _)))
 
 (defn session-cookie [sid]
-  (str "__Host-sid=" sid "; Path=/; Secure; HttpOnly; SameSite=Lax"))
+  (str "__Host-sid=" sid "; Path=/; Secure; HttpOnly; SameSite=None; Partitioned"))
 
 (defn wrap-session
   [handler]
