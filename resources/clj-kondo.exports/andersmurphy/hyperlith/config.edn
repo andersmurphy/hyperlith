@@ -1,0 +1,3 @@
+{:lint-as {hyperlith.core/defaction clojure.core/defn
+           hyperlith.core/defview   clojure.core/defn
+           hyperlith.core/defc      clojure.core/defn}}
