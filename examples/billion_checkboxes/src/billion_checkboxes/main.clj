@@ -281,33 +281,21 @@
          :padding       :8px
          :margin-top    :8px}]])))
 
-(defn get-session-data [db sid]
-  (-> (d/q db '{select [data]
-                from   session
-                where  [= id ?sid]
-                limit  1}
-        {:sid sid}
-        (fn [stmt]
-          (-> (d/text stmt 0)
-            h/json->edn)))
-    first))
-
 (defn get-tab-data [db sid tabid]
-  (-> (get-session-data db sid) :tabs (get (keyword tabid))))
+  (-> (d/q db '{select data from tab where
+                [and [= sid ?sid] [= tabid ?tabid]]
+                limit  1}
+        {:sid sid :tabid tabid}
+        (fn [stmt] (d/text stmt 0)))
+    first
+    h/json->edn))
 
-(defn update-tab-data! [db sid tabid update-fn]
-  (let [tabid    (keyword tabid)
-        old-data (get-session-data db sid)
-        new-data (update-in old-data [:tabs tabid] update-fn)]
-    (if old-data
-      (d/q db '{update session
-                set    {data ?new-data}
-                where  [= id ?sid]}
-        {:sid sid :new-data (h/edn->json new-data)})
-      (d/q db '{insert-into session
-                values      [{:id   ?sid
-                              :data ?new-data}]}
-        {:sid sid :new-data (h/edn->json new-data)}))))
+(defn patch-tab-data! [db sid tabid new-data]
+  (d/q db '{update tab
+            set    {data [json_patch data ?new-data]}
+            where  [and [= sid ?sid]
+                    [= tabid ?tabid]]}
+    {:sid sid :tabid tabid :new-data (h/edn->json new-data)}))
 
 (def ^byte/1 blank-chunk
   (byte-array (* chunk-size chunk-size)))
@@ -317,27 +305,25 @@
    (close-popovers! db sid tabid nil))
   ([db sid tabid selected]
    (let [popovers (disj #{:palette-open :info-open} selected)]
-     (update-tab-data! db sid tabid
-       #(apply assoc % (mapcat (fn [p] [p false]) popovers))))))
+     (patch-tab-data! db sid tabid
+       (into {} (map (fn [p] [p false]) popovers) )))))
 
 (defaction handler-scroll {:path "/scroll"}
   [{::h/keys [sid tabid tx!] {:keys [view-x view-y]} :body}]
   (tx!
     (fn [db _]
-      (update-tab-data! db sid tabid
-        #(assoc %
-           :x (max (int view-x) 0)
-           :y (max (int view-y) 0))))))
+      (patch-tab-data! db sid tabid
+        {:x (max (int view-x) 0)
+         :y (max (int view-y) 0)}))))
 
 (defaction handler-resize {:path "/resize"}
   [{::h/keys [sid tabid tx!] {:keys [view-h view-w]} :body}]
   (when (and view-h view-w)
     (tx!
       (fn [db _]
-        (update-tab-data! db sid tabid
-          #(assoc %
-             :height (max (int view-h) 0)
-             :width  (max (int view-w) 0)))))))
+        (patch-tab-data! db sid tabid
+          {:height (max (int view-h) 0)
+           :width  (max (int view-w) 0)})))))
 
 (defaction handler-palette {:path "/palette"}
   [{::h/keys [sid tabid tx!] {:keys [targetid]} :body}]
@@ -346,8 +332,8 @@
     (when (<= 0 color (dec (count states)))
       (tx!
         (fn [db _]
-          (update-tab-data! db sid tabid
-            #(assoc % :color color :palette-open false)))))))
+          (patch-tab-data! db sid tabid
+            {:color color :palette-open false}))))))
 
 (defaction handler-check {:path "/check"}
   [{::h/keys                    [sid tabid tx!]
@@ -391,14 +377,17 @@
   (tx!
     (fn [db _]
       (close-popovers! db sid tabid :palette-open)
-      (update-tab-data! db sid tabid #(update % :palette-open not)))))
+      (patch-tab-data! db sid tabid
+        {:palette-open
+         (-> (get-tab-data db sid tabid) :palette-open not)}))))
 
 (defaction handler-info-toggle {:path "/info-toggle"}
   [{::h/keys [sid tabid tx!]}]
   (tx!
     (fn [db _]
       (close-popovers! db sid tabid :info-open)
-      (update-tab-data! db sid tabid #(update % :info-open not)))))
+      (patch-tab-data! db sid tabid
+        {:info-open (-> (get-tab-data db sid tabid) :info-open not)}))))
 
 (defn scroll-to-xy-js [^long x ^long y]
   (str
@@ -410,16 +399,16 @@
   (tx!
     (fn [db _]
       (close-popovers! db sid tabid)
-      (update-tab-data! db sid tabid
-        #(assoc % :jump-x jumpx :jump-y jumpy :jump-id (h/new-uid))))))
+      (patch-tab-data! db sid tabid
+        {:jump-x jumpx :jump-y jumpy :jump-id (h/new-uid)}))))
 
 (defaction handler-share {:path "/share"}
   [{::h/keys [sid tabid tx!] {:keys [jumpx jumpy]} :body}]
   (tx!
     (fn [db _]
       (close-popovers! db sid tabid)
-      (update-tab-data! db sid tabid
-        #(assoc % :share-x jumpx :share-y jumpy :share-id (h/new-uid))))))
+      (patch-tab-data! db sid tabid
+        {:share-x jumpx :share-y jumpy :share-id (h/new-uid)}))))
 
 (defc Checkbox [id state]
   {:key [Checkbox id state]}
@@ -642,11 +631,8 @@
 (defn migrations [db]
   ;; Note: all this code must be idempotent
   ;; Create tables
-  (println "Running migrations...")
   (d/q db
-    '{raw "CREATE TABLE IF NOT EXISTS chunk(id INTEGER PRIMARY KEY, v INTEGER, data BLOB)"})
-  (d/q db
-    '{raw "CREATE TABLE IF NOT EXISTS session(id TEXT PRIMARY KEY, data TEXT) WITHOUT ROWID"}))
+    '{raw "CREATE TABLE IF NOT EXISTS chunk(id INTEGER PRIMARY KEY, v INTEGER, data BLOB)"}))
 
 (defn batch-fn [{:keys [db]} thunks]
   (let [chunk-cache (atom {})]

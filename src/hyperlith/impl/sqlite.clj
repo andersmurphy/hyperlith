@@ -296,8 +296,17 @@
      ~@body
      (q ~tx {:raw "BEGIN IMMEDIATE"})))
 
+(defn default-schema-migration [db]
+  ;; Note: all this code must be idempotent
+  (q db
+    '{raw "CREATE TABLE IF NOT EXISTS session(id TEXT PRIMARY KEY NOT NULL, TEXT NOT NULL DEFAULT (json('{}'))) WITHOUT ROWID"})
+  (q db
+    '{raw "CREATE TABLE IF NOT EXISTS tab(sid TEXT NOT NULL, tabid TEXT NOT NULL, data TEXT NOT NULL DEFAULT (json('{}')), PRIMARY KEY (sid, tabid)) WITHOUT ROWID"}))
+
 (defn new-write-conn! [{:keys [migrations] :as db-opts}]
   (let [conn (new-conn! db-opts)]
+    (println "Running migrations...")
+    (default-schema-migration conn)
     (when migrations (migrations conn))
     conn))
 

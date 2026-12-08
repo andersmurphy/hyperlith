@@ -143,7 +143,6 @@
 (defn migrations [db]
   ;; Note: all this code must be idempotent
   ;; Create tables
-  (println "Running migrations...")
   (d/q db
     '{raw "CREATE TABLE IF NOT EXISTS chunk(id INTEGER PRIMARY KEY, v INTEGER, data BLOB)"})
   (when (= 0 (first
