@@ -181,18 +181,6 @@
          :border         (str "4px solid " other)
          :pointer-events :none}]])))
 
-(defn get-session-data [db sid]
-  (-> (d/q db
-        '{select [data]
-          from   session
-          where  [= id ?sid]
-          limit  1}
-        {:sid sid}
-        (fn [stmt]
-          (-> (d/text stmt 0)
-            h/json->edn)))
-    first))
-
 (defn get-tab-data [db sid tabid]
   (-> (d/q db '{select data from tab where
                 [and [= sid ?sid] [= tabid ?tabid]]
