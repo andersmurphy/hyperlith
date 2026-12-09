@@ -1,3 +1,4 @@
-{:lint-as {hyperlith.core/defaction clojure.core/defn
-           hyperlith.core/defview   clojure.core/defn
-           hyperlith.core/defc      clojure.core/defn}}
+{:lint-as {hyperlith.impl.namespaces/import-vars potemkin/import-vars
+           hyperlith.core/defaction              clojure.core/defn
+           hyperlith.core/defview                clojure.core/defn
+           hyperlith.core/defc                   clojure.core/defn}}
