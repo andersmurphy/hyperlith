@@ -12,11 +12,17 @@
 (defn session-cookie [sid]
   (str "__Host-sid=" sid "; Path=/; Secure; HttpOnly; SameSite=None; Partitioned"))
 
+(def tabid-js
+  ;; Higher collision risk is acceptable here as it only needs to be
+  ;; unique against a given users other tabs.
+  "self.crypto.randomUUID().substring(0,8)")
+
 (defn wrap-session
   [handler]
   (fn [req]
-    (let [body (:body req)
-          sid  (get-sid req)]
+    (let [body  (:body req)
+          sid   (get-sid req)
+          tabid (:tabid body)]
       (cond
         ;; If user has sid and is same origin.
         (and sid
@@ -25,17 +31,14 @@
             ;; Browsers that don't support Sec-Fetch-Site are considered
             ;; unsafe and are not allowed to make anything other than
             ;; get requests.
-            (= (get-in req [:headers "sec-fetch-site"]) "same-origin")))
-        (handler (assoc req
-                   ::h/sid sid
-                   ::h/tabid (:tabid body)))
+            (and (= (count tabid) 8) ;; valid tabid
+              (= (get-in req [:headers "sec-fetch-site"]) "same-origin"))))
+        (handler (assoc req ::h/sid sid ::h/tabid tabid))
 
         ;; :get request and user does not have session we create one
         (= (:request-method req) :get)
         (let [new-sid (or sid (crypto/random-unguessable-uid))]
-          (-> (handler (assoc req
-                         ::h/sid new-sid
-                         ::h/tabid (:tabid body)))
+          (-> (handler (assoc req ::h/sid new-sid ::h/tabid tabid))
             (assoc-in [:headers "Set-Cookie"]
               ;; These cookies won't be set on local host on chrome/safari
               ;; as it's using secure needs to be true and local host

@@ -4,7 +4,8 @@
    [clojure.string :as str]
    [hyperlith.impl.assets :refer [static-asset]]
    [hyperlith.core :as-alias h]
-   [hyperlith.impl.headers :as headers]
+   [hyperlith.impl.headers :as headers]   
+   [hyperlith.impl.session :as session]
    [hyperlith.impl.html :as html]
    [hyperlith.impl.json :as json]
    [hyperlith.impl.util :as u]
@@ -42,11 +43,6 @@
   ;; network error.
   "@post(window.location.pathname + (window.location.search + '&u=').replace(/^&/,'?'), {retryInterval: 1000, retryScaler: 1, retryMaxCount: Infinity, openWhenHidden: false, retry: 'auto'})")
 
-(def tabid-js
-  ;; Higher collision risk is acceptable here as it only needs to be
-  ;; unique against a given users other tabs.
-  "self.crypto.randomUUID().substring(0,8)")
-
 (defn build-shim-page-resp [head-hiccup]
   (let [body (-> [html/doctype-html5
                   [:html  {:lang "en"}
@@ -59,7 +55,7 @@
                             :content "width=device-width, initial-scale=1.0"}]
                     (when head-hiccup head-hiccup)]
                    [:body
-                    [:div {:data-signals:tabid tabid-js}]
+                    [:div {:data-signals:tabid session/tabid-js}]
                     [:div {:data-init              on-load-js
                            ;; Reconnect when the user comes online after
                            ;; being offline. Closes any existing connection
