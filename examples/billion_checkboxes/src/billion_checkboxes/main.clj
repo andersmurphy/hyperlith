@@ -39,7 +39,7 @@
    0x5F574F])
 
 (def icon
-  (h/static-asset
+  (h/in-memory-static-asset
     {:body         (h/load-resource "check.png")
      :content-type "image/png"}))
 

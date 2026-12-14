@@ -1,5 +1,5 @@
 (ns hyperlith.impl.css
-  (:require [hyperlith.impl.assets :refer [static-asset]]
+  (:require [hyperlith.impl.assets :refer [in-memory-static-asset]]
             [clojure.string :as str]))
 
 (let [to-str
@@ -50,7 +50,7 @@
     (mapcat (fn [x] (if (and (seq? x) (vector? (first x))) x [x])) xs))
 
   (defn static-css [css-rules]
-    (static-asset
+    (in-memory-static-asset
       {:body         (if (vector? css-rules)
                        (->> (flatten-seq css-rules)
                          (map format-rule)

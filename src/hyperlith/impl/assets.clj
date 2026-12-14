@@ -2,7 +2,7 @@
   (:require [hyperlith.impl.crypto :as crypto]
             [hyperlith.impl.zstd :as zstd]))
 
-(defn static-asset
+(defn in-memory-static-asset
   [{:keys [body content-type compress?]}]
   (let [resp (cond-> {:status  200
                       :headers {"Cache-Control" "max-age=31536000, immutable"

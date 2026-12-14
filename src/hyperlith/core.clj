@@ -48,7 +48,7 @@
    default-styles]
   ;; ASSETS
   [hyperlith.impl.assets
-   static-asset]
+   in-memory-static-asset]
   ;; TRACE
   [hyperlith.impl.trace
    traces

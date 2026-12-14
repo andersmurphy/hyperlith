@@ -2,7 +2,7 @@
   (:require
    [clojure.main :refer [repl-caught]]
    [clojure.string :as str]
-   [hyperlith.impl.assets :refer [static-asset]]
+   [hyperlith.impl.assets :refer [in-memory-static-asset]]
    [hyperlith.core :as-alias h]
    [hyperlith.impl.headers :as headers]   
    [hyperlith.impl.session :as session]
@@ -19,13 +19,13 @@
    (java.nio ByteBuffer)))
 
 (def datastar-source-map
-  (static-asset
+  (in-memory-static-asset
     {:body         (u/load-resource "datastar.js.map")
      :content-type "text/javascript"
      :compress?    true}))
 
 (def datastar
-  (static-asset
+  (in-memory-static-asset
     {:body
      (-> (u/load-resource "datastar.js") slurp
        ;; Make sure we point to the right source map
