@@ -1,7 +1,6 @@
 (ns billion-cells.main
   (:require
    [clojure.math :as math]
-   [clojure.pprint :as pprint]
    [clojure.string :as str]
    [hyperlith.core :as h :refer [defaction defview]]
    [hyperlith.extras.ui.virtual-scroll :as vs]
@@ -191,10 +190,10 @@
     h/json->edn))
 
 (defn patch-tab-data! [db sid tabid new-data]
-  (d/q db '{update tab
-            set    {data [json_patch data ?new-data]}
-            where  [and [= sid ?sid]
-                    [= tabid ?tabid]]}
+  (d/q db '{insert-into   tab
+            values        [{sid ?sid tabid ?tabid data ?new-data}]
+            on-conflict   []
+            do-update-set {data [json_patch data ?new-data]}}
     {:sid sid :tabid tabid :new-data (h/edn->json new-data)}))
 
 (def blank-chunk

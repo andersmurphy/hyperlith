@@ -9,8 +9,7 @@
    [hyperlith.impl.html :as html]
    [hyperlith.impl.json :as json]
    [hyperlith.impl.util :as u]
-   [hyperlith.impl.zstd :as zstd]   
-   [hyperlith.impl.sqlite :as d]
+   [hyperlith.impl.zstd :as zstd]
    [manifold.deferred :as md]
    [manifold.stream :as s])
   (:import
@@ -101,19 +100,12 @@
   [render-fn {:keys [on-close on-open zstd-level zstd-window] :as _opts
               :or   {zstd-level  -1 ;; twice as fast as 1
                      zstd-window 19}}]
-  (fn handler [{::h/keys [sid tabid conns domain stream-fn tx!] :as req}]
+  (fn handler [{::h/keys [conns domain stream-fn] :as req}]
     (let [zstd-ctx       (zstd/ctx zstd-level zstd-window)
           zstd-dst       (ByteBuffer/allocateDirect  (* 2 16384))
           stream         (stream-fn)
           last-put_      (atom nil)
           last-slim-view (atom nil)
-          _              (tx!
-                           (fn [& [db]]
-                             (d/q db
-                               '{:insert-into tab
-                                 :values      [{:sid  ?sid :tabid ?tabid}]
-                                 :on-conflict [] :do-nothing true}
-                               {:sid sid :tabid tabid})))
           render
           (fn render [^LaneCtx lane-ctx]
             (try
